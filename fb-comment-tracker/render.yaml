@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: fb-comment-tracker
+    runtime: python
+    plan: 0.5c-512mb
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --workers 1 --threads 4 --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /healthz
+    disk:
+      name: tracker-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DB_PATH
+        value: /var/data/tracker.db
+      - key: DOTENV_PATH
+        value: /var/data/.env
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: TRACKER_PASSWORD
+        generateValue: true
+      - key: VERIFY_TOKEN
+        generateValue: true
+      - key: META_APP_ID
+        sync: false
+      - key: APP_SECRET
+        sync: false
+      - key: META_LOGIN_CONFIG_ID
+        sync: false

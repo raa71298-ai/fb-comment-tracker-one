@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FB Comment-to-Chat Tracker</title>
+  <style>
+    :root {
+      --bg: #f3f6fb;
+      --surface: rgba(255, 255, 255, 0.88);
+      --surface-solid: #ffffff;
+      --text: #172033;
+      --muted: #6b7280;
+      --line: #e8ecf4;
+      --primary: #6366f1;
+      --primary-soft: #eef2ff;
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --red: #ef4444;
+      --shadow: 0 18px 45px rgba(30, 41, 59, 0.08);
+      --control-height: 42px;
+      --control-radius: 12px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1020;
+      --surface: rgba(18, 25, 45, 0.92);
+      --surface-solid: #12192d;
+      --text: #edf2ff;
+      --muted: #9aa5bd;
+      --line: #27324e;
+      --primary-soft: #252b55;
+      --shadow: 0 18px 45px rgba(0, 0, 0, 0.25);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 10% 0%, rgba(99, 102, 241, 0.12), transparent 28rem),
+        radial-gradient(circle at 95% 10%, rgba(6, 182, 212, 0.10), transparent 24rem),
+        var(--bg);
+    }
+    button, input { font: inherit; }
+    button { font-size: 14px; }
+    button, .facebook-button { min-height: var(--control-height); }
+    button:focus-visible, a.facebook-button:focus-visible {
+      outline: 3px solid rgba(99, 102, 241, 0.32);
+      outline-offset: 2px;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 28px 24px 48px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 20px; margin-bottom: 26px; }
+    .brand { display: flex; flex: 0 0 auto; align-items: center; gap: 13px; }
+    .brand-mark {
+      width: 46px; height: 46px; border-radius: 15px;
+      display: grid; place-items: center;
+      color: white;
+      background: linear-gradient(135deg, var(--primary), var(--cyan));
+      box-shadow: 0 12px 24px rgba(99, 102, 241, 0.24);
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: -0.03em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .actions { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+    .facebook-button {
+      height: var(--control-height); border-radius: var(--control-radius); border: 1px solid #1877f2;
+      display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 8px; padding: 0 14px;
+      background: #1877f2; color: white; text-decoration: none; cursor: pointer;
+      font-weight: 750; white-space: nowrap; box-shadow: 0 8px 18px rgba(24, 119, 242, 0.18);
+      transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+    }
+    .facebook-button:hover { transform: translateY(-1px); background: #166fe5; box-shadow: 0 10px 22px rgba(24, 119, 242, 0.24); }
+    .facebook-button.connected { background: var(--surface-solid); color: var(--text); border-color: var(--line); box-shadow: none; }
+    .facebook-button.connected::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.12); }
+    .facebook-status { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .page-chooser { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 20px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+    .page-chooser h2 { margin: 0; font-size: 15px; }
+    .page-chooser p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .page-chooser form { display: flex; align-items: center; gap: 8px; }
+    .page-chooser select { min-width: 220px; height: var(--control-height); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface-solid); color: var(--text); }
+    .toast {
+      position: fixed; right: 24px; bottom: 24px; z-index: 20;
+      max-width: 380px; padding: 13px 16px; border-radius: 12px;
+      background: var(--surface-solid); border: 1px solid var(--line);
+      box-shadow: var(--shadow); color: var(--text); font-size: 13px;
+      transform: translateY(20px); opacity: 0; transition: 220ms ease;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .icon-button, .action-button {
+      height: var(--control-height); border: 1px solid var(--line); border-radius: var(--control-radius);
+      background: var(--surface-solid); color: var(--text); cursor: pointer;
+      transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+    }
+    .icon-button { width: var(--control-height); flex: 0 0 var(--control-height); display: grid; place-items: center; padding: 0; }
+    .action-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; font-weight: 700; white-space: nowrap; text-decoration: none; }
+    .icon-button:hover, .action-button:hover { transform: translateY(-1px); border-color: var(--primary); box-shadow: 0 8px 18px rgba(99, 102, 241, 0.10); }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat-card {
+      position: relative; overflow: hidden;
+      min-height: 132px; padding: 20px;
+      border: 1px solid var(--line); border-radius: 18px;
+      background: var(--surface); box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+    .stat-card::after { content: ""; position: absolute; width: 90px; height: 90px; right: -35px; bottom: -48px; border-radius: 50%; background: var(--glow); opacity: 0.14; }
+    .stat-icon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--icon-bg); color: var(--icon); margin-bottom: 14px; }
+    .stat-card h3 { margin: 0 0 6px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat-card p { margin: 0; font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -0.04em; }
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 12px;
+    }
+    .activity-hint { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .tab.active { color: white; background: var(--primary); box-shadow: 0 8px 16px rgba(99, 102, 241, 0.22); }
+    .search-wrap { position: relative; width: min(280px, 100%); }
+    .search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search {
+      width: 100%; height: 42px; padding: 0 12px 0 38px;
+      border: 1px solid var(--line); border-radius: 12px;
+      outline: none; background: var(--surface-solid); color: var(--text);
+    }
+    .search:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.10); }
+    .panel {
+      margin-bottom: 14px; border: 1px solid var(--line); border-radius: 18px;
+      background: var(--surface); box-shadow: var(--shadow); overflow: hidden;
+    }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; }
+    .panel-head h2 { margin: 0; font-size: 15px; }
+    .panel-heading { display: grid; gap: 4px; }
+    .panel-count { color: var(--muted); font-size: 12px; }
+    .panel-toggle { min-width: 104px; }
+    .panel-toggle svg { transition: transform 160ms ease; }
+    .panel-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .panel-content[hidden] { display: none; }
+    .pagination {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+      gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line);
+    }
+    .page-select { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+    .page-select select {
+      min-width: 76px; height: var(--control-height); padding: 0 10px;
+      border: 1px solid var(--line); border-radius: var(--control-radius);
+      background: var(--surface-solid); color: var(--text); font: inherit;
+    }
+    .pagination .small-button[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+    .live { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.12); }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    th, td { padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--line); font-size: 13px; }
+    th { color: var(--muted); background: rgba(148, 163, 184, 0.04); font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; }
+    tbody tr { transition: 120ms ease; }
+    tbody tr:hover { background: rgba(99, 102, 241, 0.045); }
+    tbody tr:last-child td { border-bottom: 0; }
+    .user-cell { display: flex; align-items: center; gap: 9px; font-weight: 700; }
+    .avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); font-size: 12px; }
+    .comment { max-width: 300px; color: var(--text); }
+    .time { color: var(--muted); white-space: nowrap; }
+    code { border-radius: 7px; background: rgba(99, 102, 241, 0.09); color: var(--primary); padding: 4px 7px; font-size: 12px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 999px; font-weight: 800; font-size: 11px; }
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .badge-ok { background: rgba(16, 185, 129, 0.11); color: #059669; }
+    .badge-err { background: rgba(239, 68, 68, 0.10); color: var(--red); }
+    .badge-incoming { background: rgba(99, 102, 241, 0.11); color: var(--primary); }
+    .badge-outgoing { background: rgba(6, 182, 212, 0.11); color: #0891b2; }
+    .rules-layout { display: grid; grid-template-columns: minmax(280px, 0.82fr) minmax(0, 1.5fr); gap: 16px; margin-top: 20px; }
+    .rules-card { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+    .rules-card-head { padding: 18px 20px; border-bottom: 1px solid var(--line); }
+    .rules-card-head h2 { margin: 0; font-size: 15px; }
+    .rules-card-head p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .rule-form { display: grid; gap: 13px; padding: 20px; }
+    .rule-form label { display: grid; gap: 6px; color: var(--text); font-size: 12px; font-weight: 750; }
+    .rule-form input[type="text"], .rule-form textarea {
+      width: 100%; border: 1px solid var(--line); border-radius: 10px;
+      padding: 10px 11px; outline: none; background: var(--surface-solid);
+      color: var(--text); font: inherit; font-size: 13px;
+    }
+    .rule-form textarea { min-height: 108px; resize: vertical; }
+    .rule-form input:focus, .rule-form textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.10); }
+    .rule-enabled { display: flex !important; align-items: center; gap: 8px !important; color: var(--muted) !important; font-weight: 600 !important; }
+    .rule-enabled input { accent-color: var(--primary); }
+    .rule-actions { display: flex; align-items: center; gap: 8px; }
+    .small-button { height: var(--control-height); min-height: var(--control-height); padding: 0 16px; border: 1px solid transparent; border-radius: var(--control-radius); cursor: pointer; font-size: 13px; font-weight: 750; white-space: nowrap; transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease, border-color 160ms ease; }
+    .small-button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(30, 41, 59, 0.10); }
+    .small-button.primary { background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff; box-shadow: 0 6px 14px rgba(99, 102, 241, 0.20); }
+    .small-button.neutral { border-color: var(--line); background: var(--surface-solid); color: var(--text); }
+    .small-button.danger { border-color: rgba(239, 68, 68, 0.16); background: rgba(239, 68, 68, 0.10); color: var(--red); }
+    .rule-table { min-width: 620px; }
+    .rule-table th, .rule-table td { padding: 12px 14px; }
+    .rule-keywords { max-width: 200px; overflow-wrap: anywhere; color: var(--primary); font-size: 12px; font-weight: 700; }
+    .rule-reply { min-width: 180px; max-width: 340px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .rule-row-actions { display: flex; align-items: center; gap: 6px; }
+    .rule-toggle { display: flex; align-items: center; justify-content: center; }
+    .rule-toggle input { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
+    .post-selection { margin-top: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+    .post-selection-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+    .post-selection-head h2 { margin: 0; font-size: 15px; }
+    .post-selection-head p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .post-list { display: grid; gap: 8px; max-height: 380px; overflow-y: auto; padding: 16px 20px; }
+    .post-option { display: flex; align-items: flex-start; gap: 11px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-solid); cursor: pointer; }
+    .post-option:hover { border-color: var(--primary); }
+    .post-option input { margin-top: 3px; accent-color: var(--primary); }
+    .post-copy { display: grid; min-width: 0; gap: 6px; }
+    .post-copy strong { color: var(--text); font-size: 13px; font-weight: 650; line-height: 1.45; }
+    .post-copy small { color: var(--muted); font-size: 11px; }
+    .post-copy a { color: var(--primary); font-size: 11px; font-weight: 700; text-decoration: none; }
+    .post-copy a:hover { text-decoration: underline; }
+    .post-link-form { display: flex; align-items: center; gap: 9px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+    .post-link-form label { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .post-link-form input { flex: 1; min-width: 0; height: var(--control-height); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--control-radius); outline: none; background: var(--surface-solid); color: var(--text); }
+    .post-link-form input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.10); }
+    .post-selection-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px 18px; }
+    .post-selection-actions p { margin: 0; color: var(--muted); font-size: 12px; }
+    .post-sync-form { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 20px 16px; }
+    .post-sync-form p { margin: 0; color: var(--muted); font-size: 12px; }
+    .post-selection .empty { display: block; }
+    .small-button:disabled { box-shadow: none; }
+    .empty { display: none; padding: 48px 20px; text-align: center; color: var(--muted); }
+    .empty.show { display: block; }
+    .rotate { animation: spin 0.8s linear; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 1100px) {
+      .topbar { align-items: flex-start; }
+      .actions { flex: 1 1 100%; justify-content: flex-start; gap: 6px; }
+      .facebook-button, .action-button { padding-right: 10px; padding-left: 10px; }
+    }
+    @media (max-width: 800px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .toolbar { align-items: stretch; flex-direction: column; }
+      .pagination { justify-content: center; padding: 12px; }
+      .search-wrap { width: 100%; }
+      .rules-layout { grid-template-columns: 1fr; }
+      .page-chooser { align-items: stretch; flex-direction: column; }
+      .page-chooser form { align-items: stretch; flex-direction: column; }
+      .page-chooser select { min-width: 0; }
+    }
+    @media (max-width: 480px) {
+      .shell { padding: 18px 12px 36px; }
+      .brand p { display: none; }
+      .actions { gap: 7px; }
+      .action-button span { display: none; }
+      .action-button { width: var(--control-height); padding: 0; justify-content: center; }
+      .stats { gap: 8px; }
+      .stat-card { min-height: 118px; padding: 16px; }
+      .post-link-form { align-items: stretch; flex-direction: column; }
+      .post-sync-form { align-items: stretch; flex-direction: column; }
+      .page-chooser form { flex-direction: column; }
+    }
+  </style>
+</head>
+<body data-theme="light">
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="15.5" cy="12" r="1" fill="currentColor"/></svg>
+        </div>
+        <div><h1>Comment-to-Chat</h1><p>Facebook engagement tracker</p></div>
+      </div>
+      <div class="actions">
+        {% if facebook_connected %}
+        <span class="facebook-status">Connected: {{ facebook_page_name or "Facebook" }}</span>
+        <form action="/auth/facebook/disconnect" method="post" style="margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="facebook-button connected" type="submit" title="Disconnect Facebook">
+            <span>Disconnect</span>
+          </button>
+        </form>
+        {% elif facebook_user %}
+        <span class="facebook-status">Signed in: {{ facebook_user.name }}</span>
+        {% endif %}
+        <a class="facebook-button" href="/auth/facebook">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.6 1.7-1.6h1.7V4.8c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3V11H7.5v3h2.7v8h3.3Z"/></svg>
+          <span>Sign in with Facebook</span>
+        </a>
+        <a class="facebook-button" href="{{ url_for('facebook_page_selection_login') }}" title="Connect or switch the Facebook Page">
+          <span>Select Page</span>
+        </a>
+        <button class="icon-button" id="themeButton" title="Toggle theme" aria-label="Toggle theme">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="action-button" id="exportButton" title="Export current table">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Export</span>
+        </button>
+        <button class="action-button" id="refreshButton" title="Refresh data">
+          <svg id="refreshIcon" width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Refresh</span>
+        </button>
+        {% if dashboard_password_enabled %}
+        <form action="{{ url_for('tracker_logout') }}" method="post" style="margin:0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="action-button" type="submit">Lock</button>
+        </form>
+        {% endif %}
+      </div>
+    </header>
+
+    {% if available_facebook_pages %}
+    <section class="page-chooser" aria-label="Select a Facebook Page">
+      <div>
+        <h2>Select a Facebook Page</h2>
+        <p>Choose the Page this tracker should connect to.</p>
+      </div>
+      <form action="{{ url_for('select_facebook_page') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <select name="page_id" aria-label="Facebook Page" required>
+          <option value="" selected disabled>Choose a Page</option>
+          {% for page in available_facebook_pages %}
+          <option value="{{ page.page_id }}">{{ page.page_name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="small-button primary">Connect Selected Page</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <div class="stats">
+      <article class="stat-card" style="--icon:#6366f1;--icon-bg:#eef2ff;--glow:#6366f1"><div class="stat-icon">◎</div><h3>Comments</h3><p id="commentsStat">{{ stats.total_comments }}</p></article>
+      <article class="stat-card" style="--icon:#10b981;--icon-bg:#ecfdf5;--glow:#10b981"><div class="stat-icon">↗</div><h3>Private DMs</h3><p id="privateDmsStat">{{ stats.dms_sent }}</p></article>
+      <article class="stat-card" style="--icon:#f59e0b;--icon-bg:#fffbeb;--glow:#f59e0b"><div class="stat-icon">◆</div><h3>Messenger Users</h3><p id="messengerUsersStat">{{ stats.active_chats }}</p></article>
+    </div>
+
+    <div class="toolbar">
+      <p class="activity-hint">Open or close each activity section. Browse older records with the page controls. <span class="live" id="liveUpdateStatus"><span class="live-dot" aria-hidden="true"></span>Live updates every 2 seconds</span></p>
+      <label class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input class="search" id="searchInput" type="search" placeholder="Search this page..." aria-label="Search visible activity">
+      </label>
+    </div>
+
+    <section class="panel" id="commentsPanel" data-panel="comments">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <h2>Comments</h2>
+          <span class="panel-count" id="commentsTotal">{{ comments_total }} total</span>
+        </div>
+        <button class="action-button panel-toggle" type="button" aria-controls="commentsContent" aria-expanded="true" aria-label="Hide Comments" data-panel-name="Comments">
+          <span>Hide</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="panel-content" id="commentsContent">
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Time (UTC)</th><th>User</th><th>Comment</th><th>Keyword</th><th>Reply Status</th><th>Details</th></tr></thead>
+            <tbody id="commentsTable">
+              {% for c in comments %}
+              <tr>
+                <td class="time">{{ c.created_at }}</td>
+                <td><div class="user-cell"><span class="avatar">{{ c.user_name[0]|upper if c.user_name else '?' }}</span>{{ c.user_name }}</div></td>
+                <td class="comment">{{ c.comment_text }}</td>
+                <td><code>{{ "Pending" if c.status_note == "Imported (not auto-replied)" else c.matched_keyword }}</code></td>
+                <td>{% if c.dm_sent %}<span class="badge badge-ok">Private DM Sent</span>{% elif c.status_note == "Imported (not auto-replied)" %}<span class="badge badge-incoming">Imported</span>{% else %}<span class="badge badge-err">Not Sent</span>{% endif %}</td>
+                <td>{{ c.status_note }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="6"><div class="empty show">No comments tracked yet.</div></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <nav class="pagination" aria-label="Comments pages">
+          <a class="small-button neutral" href="{{ url_for('dashboard', comments_page=comments_page - 1, chats_page=chats_page) }}" aria-disabled="{{ 'true' if comments_page <= 1 else 'false' }}" {% if comments_page <= 1 %}tabindex="-1"{% endif %}>Previous</a>
+          <form class="page-select" method="get" action="{{ url_for('dashboard') }}">
+            <input type="hidden" name="chats_page" value="{{ chats_page }}">
+            <label for="commentsPage">Comments page</label>
+            <select id="commentsPage" name="comments_page" onchange="this.form.submit()">
+              {% for page_number in range(1, comments_pages + 1) %}
+              <option value="{{ page_number }}" {% if page_number == comments_page %}selected{% endif %}>{{ page_number }}</option>
+              {% endfor %}
+            </select>
+            <span>of {{ comments_pages }}</span>
+          </form>
+          <a class="small-button neutral" href="{{ url_for('dashboard', comments_page=comments_page + 1, chats_page=chats_page) }}" aria-disabled="{{ 'true' if comments_page >= comments_pages else 'false' }}" {% if comments_page >= comments_pages %}tabindex="-1"{% endif %}>Next</a>
+        </nav>
+      </div>
+    </section>
+
+    <section class="panel" id="chatsPanel" data-panel="chats">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <h2>Messenger</h2>
+          <span class="panel-count" id="chatsTotal">{{ chats_total }} messages</span>
+        </div>
+        <button class="action-button panel-toggle" type="button" aria-controls="chatsContent" aria-expanded="false" aria-label="Show Messenger" data-panel-name="Messenger">
+          <span>Show</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="panel-content" id="chatsContent" hidden>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Time (UTC)</th><th>User PSID</th><th>Direction</th><th>Message</th></tr></thead>
+            <tbody id="chatsTable">
+              {% for m in chats %}
+              <tr>
+                <td class="time">{{ m.created_at }}</td>
+                <td><code>{{ m.sender_psid }}</code></td>
+                <td>{% if m.direction == 'INCOMING' %}<span class="badge badge-incoming">Incoming</span>{% else %}<span class="badge badge-outgoing">Outgoing</span>{% endif %}</td>
+                <td class="comment">{{ m.message_text }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4"><div class="empty show">No Messenger activity yet.</div></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <nav class="pagination" aria-label="Messenger pages">
+          <a class="small-button neutral" href="{{ url_for('dashboard', comments_page=comments_page, chats_page=chats_page - 1) }}" aria-disabled="{{ 'true' if chats_page <= 1 else 'false' }}" {% if chats_page <= 1 %}tabindex="-1"{% endif %}>Previous</a>
+          <form class="page-select" method="get" action="{{ url_for('dashboard') }}">
+            <input type="hidden" name="comments_page" value="{{ comments_page }}">
+            <label for="chatsPage">Messenger page</label>
+            <select id="chatsPage" name="chats_page" onchange="this.form.submit()">
+              {% for page_number in range(1, chats_pages + 1) %}
+              <option value="{{ page_number }}" {% if page_number == chats_page %}selected{% endif %}>{{ page_number }}</option>
+              {% endfor %}
+            </select>
+            <span>of {{ chats_pages }}</span>
+          </form>
+          <a class="small-button neutral" href="{{ url_for('dashboard', comments_page=comments_page, chats_page=chats_page + 1) }}" aria-disabled="{{ 'true' if chats_page >= chats_pages else 'false' }}" {% if chats_page >= chats_pages %}tabindex="-1"{% endif %}>Next</a>
+        </nav>
+      </div>
+    </section>
+
+    <section class="post-selection" aria-label="Select Facebook posts">
+      <div class="post-selection-head">
+        <div>
+          <h2>Select Facebook Posts</h2>
+          <p>Automatic replies only run on checked posts. Sync existing comments on selected posts without sending replies.</p>
+        </div>
+        <form action="/posts/refresh" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="small-button neutral" {% if not facebook_connected %}disabled{% endif %}>Refresh Posts</button>
+        </form>
+      </div>
+      <form class="post-link-form" action="/posts/add-link" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="postLink">Add a post link</label>
+        <input id="postLink" name="post_url" type="url" placeholder="Paste a Facebook post link" required>
+        <button type="submit" class="small-button neutral">Add Link</button>
+      </form>
+      {% if page_posts %}
+      <form action="/posts/select" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="post-list">
+          {% for post in page_posts %}
+          <label class="post-option">
+            <input type="checkbox" name="post_ids" value="{{ post.post_id }}" {% if post.selected %}checked{% endif %}>
+            <span class="post-copy">
+              <strong title="{{ post.message }}">{{ post.message or "Facebook post (no text)" }}</strong>
+              <small>{{ post.created_at or "Date unavailable" }}</small>
+              {% if post.permalink_url %}<a href="{{ post.permalink_url }}" target="_blank" rel="noopener noreferrer">Open post on Facebook</a>{% endif %}
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="post-selection-actions">
+          <p>Choose one or more posts to enable automatic replies.</p>
+          <button type="submit" class="small-button primary">Save Selected Posts</button>
+        </div>
+      </form>
+      <form class="post-sync-form" action="/comments/sync" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <p>New comments are tracked automatically by Facebook webhooks, with a one-minute sync as a fallback. Use Sync Now only to check for comments immediately.</p>
+        <button type="submit" class="small-button neutral" {% if not facebook_connected or not selected_post_count %}disabled{% endif %}>Sync Now</button>
+      </form>
+      {% else %}
+      {% if post_status == "empty" %}
+      <div class="empty show">Facebook returned no published posts. Check that this Page has published posts and that its token has Page content permissions, then refresh again.</div>
+      {% else %}
+      <div class="empty show">No cached posts yet. Click “Refresh Posts” to load recent posts from your connected Page.</div>
+      {% endif %}
+      {% endif %}
+    </section>
+
+    <section class="rules-layout" aria-label="Automatic reply rules">
+      <div class="rules-card">
+        <div class="rules-card-head">
+          <h2 id="ruleFormTitle">Add Reply Rule</h2>
+          <p>Matching new comments receive this text privately. Use <code>{name}</code> to personalize it.</p>
+        </div>
+        <form class="rule-form" id="autoReplyForm" action="/auto-replies/save" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="rule_id" id="ruleId">
+          <label>
+            Keywords (comma-separated)
+            <input type="text" name="keywords" id="ruleKeywords" placeholder="how much, price, booking" required>
+          </label>
+          <label>
+            Reply text (private DM)
+            <textarea name="reply_text" id="ruleReply" placeholder="Write your reply..." required></textarea>
+          </label>
+          <label class="rule-enabled">
+            <input type="checkbox" name="enabled" id="ruleEnabled" checked>
+            Enable this rule
+          </label>
+          <div class="rule-actions">
+            <button type="submit" class="small-button primary" id="saveRuleButton">Save Rule</button>
+            <button type="reset" class="small-button neutral" id="clearRuleButton">Clear</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="rules-card">
+        <div class="rules-card-head">
+          <h2>Keyword Reply Rules</h2>
+          <p>The first enabled matching rule sends its text by private DM only. If no rule matches, the configured private fallback message is sent without requiring a keyword.</p>
+        </div>
+        <div class="table-scroll">
+          <table class="rule-table">
+            <thead><tr><th>Active</th><th>Keywords</th><th>Reply</th><th>Actions</th></tr></thead>
+            <tbody>
+              {% for rule in auto_reply_rules %}
+              <tr>
+                <td>
+                  <form class="rule-toggle" action="/auto-replies/{{ rule.id }}/toggle" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="checkbox" name="enabled" value="1" aria-label="Toggle rule" {% if rule.enabled %}checked{% endif %} onchange="this.form.submit()">
+                  </form>
+                </td>
+                <td class="rule-keywords">{{ rule.keywords }}</td>
+                <td class="rule-reply">{{ rule.reply_text }}</td>
+                <td>
+                  <div class="rule-row-actions">
+                    <button type="button" class="small-button neutral edit-rule"
+                      data-id="{{ rule.id }}" data-keywords="{{ rule.keywords }}"
+                      data-reply="{{ rule.reply_text }}" data-enabled="{{ rule.enabled }}">Edit</button>
+                    <form action="/auto-replies/{{ rule.id }}/delete" method="post" onsubmit="return confirm('Delete this reply rule?')">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="small-button danger">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4"><div class="empty show">No reply rules yet. Add one to get started.</div></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+  <script>
+    const body = document.body;
+    const savedTheme = localStorage.getItem("dashboard-theme");
+    if (savedTheme) body.dataset.theme = savedTheme;
+
+    document.getElementById("themeButton").addEventListener("click", () => {
+      body.dataset.theme = body.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem("dashboard-theme", body.dataset.theme);
+    });
+
+    document.querySelectorAll(".panel-toggle").forEach(button => {
+      const panel = button.closest(".panel");
+      const content = document.getElementById(button.getAttribute("aria-controls"));
+      const storageKey = `dashboard-panel-${panel.dataset.panel}`;
+      const savedState = localStorage.getItem(storageKey);
+
+      const setExpanded = expanded => {
+        content.hidden = !expanded;
+        button.setAttribute("aria-expanded", String(expanded));
+        button.setAttribute("aria-label", `${expanded ? "Hide" : "Show"} ${button.dataset.panelName}`);
+        button.querySelector("span").textContent = expanded ? "Hide" : "Show";
+        localStorage.setItem(storageKey, expanded ? "open" : "closed");
+      };
+
+      setExpanded(savedState ? savedState === "open" : button.getAttribute("aria-expanded") === "true");
+      button.addEventListener("click", () => {
+        setExpanded(button.getAttribute("aria-expanded") !== "true");
+      });
+    });
+
+    const searchInput = document.getElementById("searchInput");
+    const applyActivitySearch = () => {
+      const query = searchInput.value.toLowerCase();
+      document.querySelectorAll(".panel tbody tr").forEach(row => {
+        row.style.display = row.textContent.toLowerCase().includes(query) ? "" : "none";
+      });
+    };
+    searchInput.addEventListener("input", applyActivitySearch);
+
+    document.getElementById("refreshButton").addEventListener("click", () => {
+      const icon = document.getElementById("refreshIcon");
+      icon.classList.add("rotate");
+      setTimeout(() => location.reload(), 350);
+    });
+
+    document.getElementById("exportButton").addEventListener("click", () => {
+      const activePanel = [...document.querySelectorAll(".panel")]
+        .find(panel => !panel.querySelector(".panel-content").hidden);
+      if (!activePanel) return;
+      const table = activePanel.querySelector("table");
+      const rows = [...table.querySelectorAll("tr")].filter(row => row.style.display !== "none");
+      const csv = rows.map(row => [...row.querySelectorAll("th, td")].map(cell => {
+        return '"' + cell.innerText.replaceAll('"', '""') + '"';
+      }).join(",")).join("\n");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"}));
+      link.download = `facebook-${activePanel.dataset.panel}-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    });
+
+    const ruleForm = document.getElementById("autoReplyForm");
+    const setRuleFormClean = () => {
+      document.getElementById("ruleFormTitle").textContent = "Add Reply Rule";
+      document.getElementById("saveRuleButton").textContent = "Save Rule";
+    };
+    document.getElementById("clearRuleButton").addEventListener("click", setRuleFormClean);
+    document.querySelectorAll(".edit-rule").forEach(button => {
+      button.addEventListener("click", () => {
+        document.getElementById("ruleId").value = button.dataset.id;
+        document.getElementById("ruleKeywords").value = button.dataset.keywords;
+        document.getElementById("ruleReply").value = button.dataset.reply;
+        document.getElementById("ruleEnabled").checked = button.dataset.enabled === "1";
+        document.getElementById("ruleFormTitle").textContent = "Edit Reply Rule";
+        document.getElementById("saveRuleButton").textContent = "Save Changes";
+        ruleForm.scrollIntoView({behavior: "smooth", block: "center"});
+        document.getElementById("ruleKeywords").focus({preventScroll: true});
+      });
+    });
+
+    const liveUpdateStatus = document.getElementById("liveUpdateStatus");
+    let dashboardUpdateInProgress = false;
+    const setCellText = (row, className, value) => {
+      const cell = document.createElement("td");
+      if (className) cell.className = className;
+      cell.textContent = value || "";
+      row.appendChild(cell);
+      return cell;
+    };
+    const renderActivityRows = (tableId, rows, activityType) => {
+      const tableBody = document.getElementById(tableId);
+      const fragment = document.createDocumentFragment();
+      if (!rows.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = activityType === "comments" ? 6 : 4;
+        const empty = document.createElement("div");
+        empty.className = "empty show";
+        empty.textContent = activityType === "comments"
+          ? "No comments tracked yet."
+          : "No Messenger activity yet.";
+        cell.appendChild(empty);
+        row.appendChild(cell);
+        fragment.appendChild(row);
+      } else {
+        rows.forEach(item => {
+          const row = document.createElement("tr");
+          setCellText(row, "time", item.created_at);
+          if (activityType === "comments") {
+            const userCell = document.createElement("td");
+            const user = document.createElement("div");
+            user.className = "user-cell";
+            const avatar = document.createElement("span");
+            avatar.className = "avatar";
+            avatar.textContent = item.user_name ? item.user_name[0].toUpperCase() : "?";
+            user.append(avatar, document.createTextNode(item.user_name || ""));
+            userCell.appendChild(user);
+            row.appendChild(userCell);
+            setCellText(row, "comment", item.comment_text);
+            const keyword = document.createElement("td");
+            const keywordCode = document.createElement("code");
+            keywordCode.textContent = item.status_note === "Imported (not auto-replied)"
+              ? "Pending"
+              : item.matched_keyword || "";
+            keyword.appendChild(keywordCode);
+            row.appendChild(keyword);
+            const replyCell = document.createElement("td");
+            const replyBadge = document.createElement("span");
+            replyBadge.className = item.dm_sent
+              ? "badge badge-ok"
+              : item.status_note === "Imported (not auto-replied)"
+                ? "badge badge-incoming"
+                : "badge badge-err";
+            replyBadge.textContent = item.dm_sent
+              ? "Private DM Sent"
+              : item.status_note === "Imported (not auto-replied)"
+                ? "Imported"
+                : "Not Sent";
+            replyCell.appendChild(replyBadge);
+            row.appendChild(replyCell);
+            setCellText(row, "", item.status_note);
+          } else {
+            const sender = document.createElement("td");
+            const senderCode = document.createElement("code");
+            senderCode.textContent = item.sender_psid || "";
+            sender.appendChild(senderCode);
+            row.appendChild(sender);
+            const direction = document.createElement("td");
+            const directionBadge = document.createElement("span");
+            directionBadge.className = item.direction === "INCOMING"
+              ? "badge badge-incoming"
+              : "badge badge-outgoing";
+            directionBadge.textContent = item.direction === "INCOMING" ? "Incoming" : "Outgoing";
+            direction.appendChild(directionBadge);
+            row.appendChild(direction);
+            setCellText(row, "comment", item.message_text);
+          }
+          fragment.appendChild(row);
+        });
+      }
+      tableBody.replaceChildren(fragment);
+    };
+    const updatePageSelect = (selectId, currentPage, pageCount) => {
+      const select = document.getElementById(selectId);
+      const options = document.createDocumentFragment();
+      for (let page = 1; page <= pageCount; page += 1) {
+        const option = document.createElement("option");
+        option.value = String(page);
+        option.textContent = String(page);
+        option.selected = page === currentPage;
+        options.appendChild(option);
+      }
+      select.replaceChildren(options);
+      select.value = String(currentPage);
+      select.closest(".page-select").querySelector("span").textContent = `of ${pageCount}`;
+    };
+    const refreshDashboardData = async () => {
+      if (document.hidden || dashboardUpdateInProgress) return;
+      dashboardUpdateInProgress = true;
+      try {
+        const updateUrl = new URL("/api/dashboard-updates", location.origin);
+        updateUrl.searchParams.set(
+          "comments_page",
+          document.getElementById("commentsPage").value
+        );
+        updateUrl.searchParams.set(
+          "chats_page",
+          document.getElementById("chatsPage").value
+        );
+        const response = await fetch(updateUrl, {
+          headers: {"Accept": "application/json"},
+          cache: "no-store"
+        });
+        if (!response.ok) throw new Error(`Dashboard update returned HTTP ${response.status}`);
+        const data = await response.json();
+
+        document.getElementById("commentsStat").textContent = data.stats.total_comments;
+        document.getElementById("privateDmsStat").textContent = data.stats.dms_sent;
+        document.getElementById("messengerUsersStat").textContent = data.stats.active_chats;
+        document.getElementById("commentsTotal").textContent = `${data.comments_total} total`;
+        document.getElementById("chatsTotal").textContent = `${data.chats_total} messages`;
+        renderActivityRows("commentsTable", data.comments, "comments");
+        renderActivityRows("chatsTable", data.chats, "chats");
+        updatePageSelect("commentsPage", data.comments_page, data.comments_pages);
+        updatePageSelect("chatsPage", data.chats_page, data.chats_pages);
+        document.querySelector('input[name="chats_page"]').value = data.chats_page;
+        document.querySelector('input[name="comments_page"]').value = data.comments_page;
+        applyActivitySearch();
+        liveUpdateStatus.lastChild.textContent = "Live updates every 2 seconds";
+      } catch (error) {
+        liveUpdateStatus.lastChild.textContent = "Live updates unavailable";
+        console.error("Could not refresh dashboard data", error);
+      } finally {
+        dashboardUpdateInProgress = false;
+      }
+    };
+    refreshDashboardData();
+    setInterval(refreshDashboardData, 2000);
+
+    const status = new URLSearchParams(location.search).get("facebook");
+    const messages = {
+      connected: "Facebook account and Page connected successfully.",
+      basic_connected: "Facebook account signed in. Page access is not connected.",
+      business_login_required: "Page selection requires Facebook Login for Business. Set META_LOGIN_CONFIG_ID and restart the app.",
+      choose_page: "Choose a Facebook Page from the list below.",
+      page_selected: "Facebook Page connected. Refresh posts to start tracking.",
+      page_selection_expired: "Page selection expired. Click Select Page and sign in again.",
+      disconnected: "Facebook account disconnected.",
+      denied: "Facebook login was canceled.",
+      invalid_state: "Facebook login session expired. Please try again.",
+      no_pages: "No Facebook Pages are available for this account.",
+      webhook_setup_failed: "Facebook connected, but Page comment subscription failed. Check Page permissions and the webhook setup.",
+      save_failed: "Could not save the selected Facebook Page. Check the app's .env file permissions and retry.",
+      failed: "Facebook connection failed. Please try again."
+    };
+    if (status && messages[status]) {
+      const toast = document.getElementById("toast");
+      toast.textContent = messages[status];
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 5000);
+    }
+
+    const ruleStatus = new URLSearchParams(location.search).get("rules");
+    const ruleMessages = {
+      saved: "Private auto-reply rule saved.",
+      deleted: "Auto-reply rule deleted.",
+      updated: "Auto-reply rule status updated.",
+      invalid: "Add at least one keyword and a reply message.",
+      not_found: "That auto-reply rule no longer exists."
+    };
+    if (ruleStatus && ruleMessages[ruleStatus]) {
+      const toast = document.getElementById("toast");
+      toast.textContent = ruleMessages[ruleStatus];
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 5000);
+    }
+
+    const postStatus = new URLSearchParams(location.search).get("posts");
+    const postMessages = {
+      refreshed: "Recent posts loaded. Select the posts that should receive automatic replies.",
+      empty: "No published posts were returned. Check the Page and its content permissions.",
+      not_connected: "Connect a Facebook Page before loading posts.",
+      fetch_failed: "Could not load posts. Check Page permissions and the access token.",
+      token_expired: "The Page access token has expired. Sign in again with Facebook Login for Business to restore Page access.",
+      link_added: "Post link added. Select it and save to enable automatic replies.",
+      invalid_link: "Could not identify this Page post. Make sure a Page ID is connected and the link points to a Facebook Page post.",
+      link_resolve_failed: "Could not resolve that Facebook share link. Try copying the direct post link.",
+      selection_saved: "Selected posts saved. Only these posts will trigger auto-replies."
+    };
+    if (postStatus && postMessages[postStatus]) {
+      const toast = document.getElementById("toast");
+      toast.textContent = postMessages[postStatus];
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 5000);
+    }
+
+    const commentStatus = new URLSearchParams(location.search).get("comments");
+    const commentMessages = {
+      synced: "Comments synced. Imported comments are automatically checked for replies.",
+      no_new_comments: "No new comments were found on the selected posts.",
+      no_posts: "Select and save at least one post before syncing comments.",
+      not_connected: "Connect a Facebook Page with a Page access token before syncing comments.",
+      post_unavailable: "Facebook cannot access this post with the current Page token. Confirm it is a Page post and the token has Page content permissions.",
+      token_expired: "The Page access token has expired. Sign in again with Facebook Login for Business to restore Page access.",
+      fetch_failed: "Could not fetch comments. Check the Page post link, Page permissions, and the access token.",
+      fetch_partial: "Some comments were imported, but one or more posts could not be fetched."
+    };
+    if (commentStatus && commentMessages[commentStatus]) {
+      const toast = document.getElementById("toast");
+      toast.textContent = commentMessages[commentStatus];
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 5000);
+    }
+  </script>
+</body>
+</html>

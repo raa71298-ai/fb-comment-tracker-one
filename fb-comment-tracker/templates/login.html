@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Sign in · FB Comment Tracker</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --text: #edf2ff;
+      --muted: #9aa5bd;
+      --line: rgba(148, 163, 184, 0.18);
+      --primary: #7778ff;
+      --cyan: #31c5df;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      padding: 28px 18px;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 18% 18%, rgba(99, 102, 241, 0.22), transparent 34rem),
+        radial-gradient(ellipse at 88% 82%, rgba(6, 182, 212, 0.15), transparent 31rem),
+        #0b1020;
+    }
+    .login-card {
+      width: min(440px, 100%);
+      padding: clamp(28px, 7vw, 46px);
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      background: linear-gradient(145deg, rgba(23, 31, 55, 0.94), rgba(15, 22, 42, 0.91));
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.42), inset 0 1px rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(18px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      margin-bottom: 38px;
+    }
+    .brand-mark {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 48px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      color: white;
+      background: linear-gradient(135deg, #7778ff, #28bfd8);
+      box-shadow: 0 10px 28px rgba(99, 102, 241, 0.28);
+    }
+    .brand-name { margin: 0; font-size: 15px; font-weight: 750; letter-spacing: -0.02em; }
+    .brand-caption { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 16px;
+      color: #b7c1d9;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #35d39a;
+      box-shadow: 0 0 0 4px rgba(53, 211, 154, 0.12);
+      content: "";
+    }
+    h1 { margin: 0; font-size: clamp(28px, 7vw, 36px); letter-spacing: -0.055em; line-height: 1.12; }
+    .intro { margin: 12px 0 30px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    label { display: block; margin-bottom: 9px; color: #dce4f6; font-size: 13px; font-weight: 650; }
+    input, button { width: 100%; min-height: 50px; border-radius: 13px; font: inherit; }
+    input {
+      padding: 0 15px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      outline: none;
+      color: var(--text);
+      background: rgba(5, 10, 25, 0.48);
+      transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+    }
+    input::placeholder { color: #69758e; }
+    input:focus { border-color: var(--primary); background: rgba(5, 10, 25, 0.7); box-shadow: 0 0 0 4px rgba(119, 120, 255, 0.16); }
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 16px;
+      border: 0;
+      color: white;
+      background: linear-gradient(100deg, #6869f5, #4f87f5 58%, #22b7d1);
+      box-shadow: 0 12px 25px rgba(74, 103, 238, 0.24);
+      font-size: 14px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
+    }
+    button:hover { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 15px 30px rgba(74, 103, 238, 0.32); }
+    button:focus-visible { outline: 3px solid rgba(119, 120, 255, 0.5); outline-offset: 3px; }
+    .error {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 16px 0 0;
+      padding: 11px 12px;
+      border: 1px solid rgba(248, 113, 113, 0.24);
+      border-radius: 11px;
+      color: #fecaca;
+      background: rgba(127, 29, 29, 0.2);
+      font-size: 13px;
+    }
+    .error svg { flex: 0 0 auto; }
+    .footnote {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin: 27px 0 0;
+      color: #8591aa;
+      font-size: 11px;
+    }
+    @media (max-width: 420px) {
+      .login-card { border-radius: 21px; }
+      .brand { margin-bottom: 32px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="login-card">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="25" height="25" viewBox="0 0 24 24" fill="none">
+          <path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5h-5l-4.5 4v-4.2A2.5 2.5 0 0 1 5 12.5v-6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M8.5 8.5h7M8.5 11h4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <p class="brand-name">FB Comment Tracker</p>
+        <p class="brand-caption">Your social inbox, in one place</p>
+      </div>
+    </div>
+
+    <p class="eyebrow">Private dashboard</p>
+    <h1>Welcome back.</h1>
+    <p class="intro">Sign in to pick up where you left off and keep your Facebook conversations moving.</p>
+
+    <form method="post" action="{{ url_for('tracker_login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="password">Dashboard password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required autofocus>
+      <button type="submit">
+        Sign in
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </form>
+
+    {% if login_failed %}
+    <p class="error" role="alert">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M12 8v4m0 4h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      Incorrect password. Please try again.
+    </p>
+    {% endif %}
+
+    <p class="footnote">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      Secure access to your tracker
+    </p>
+  </main>
+</body>
+</html>
